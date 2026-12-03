@@ -22,21 +22,15 @@ jobs:
           mkdir -p www
           rsync -av --exclude='www' --exclude='node_modules' --exclude='.git' --exclude='.github' ./ www/
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/ios
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
           npx cap init "Kupa" "com.kupa.app" --web-dir=www
           npx cap add ios
           npx cap sync ios
 
       - name: Build unsigned iOS archive
         run: |
-          if [ -d "ios/App/App.xcworkspace" ]; then
-            TARGET_FLAG="-workspace ios/App/App.xcworkspace"
-          else
-            TARGET_FLAG="-project ios/App/App.xcodeproj"
-          fi
-
           xcodebuild clean archive \
-            $TARGET_FLAG \
+            -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
             -archivePath build_out/App.xcarchive \
