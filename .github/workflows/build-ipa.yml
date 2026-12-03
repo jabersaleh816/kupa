@@ -1,0 +1,59 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Bundle web files and initialize Capacitor
+        run: |
+          mkdir -p www
+          rsync -av --exclude='www' --exclude='node_modules' --exclude='.git' --exclude='.github' ./ www/
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/ios
+          npx cap init "Kupa" "com.kupa.app" --web-dir=www
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build unsigned iOS archive
+        run: |
+          if [ -d "ios/App/App.xcworkspace" ]; then
+            TARGET_FLAG="-workspace ios/App/App.xcworkspace"
+          else
+            TARGET_FLAG="-project ios/App/App.xcodeproj"
+          fi
+
+          xcodebuild clean archive \
+            $TARGET_FLAG \
+            -scheme App \
+            -configuration Release \
+            -archivePath build_out/App.xcarchive \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build_out/App.xcarchive/Products/Applications/App.app Payload/
+          zip -r Kupa-unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kupa-unsigned-ipa
+          path: Kupa-unsigned.ipa
